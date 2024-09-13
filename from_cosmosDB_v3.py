@@ -122,12 +122,12 @@ def process_data(df):
     try:
         ### 資料處理 ####
         # 解開extract的巢狀結構
-        extract_df = json_normalize(df['extract'], sep='_').add_prefix('extract-')
+        extract_df = json_normalize(df['extract'], sep='_').add_prefix('extract_')
         df = pd.concat([df, extract_df], axis=1)
         df.drop(columns=['extract'], inplace=True)
         
         # 解開user_info的巢狀結構
-        user_info_df = json_normalize(df['user_info'], sep='_').add_prefix('user_info-')
+        user_info_df = json_normalize(df['user_info'], sep='_').add_prefix('user_info_')
         df = pd.concat([df, user_info_df], axis=1)
         df.drop(columns=['user_info'], inplace=True)
         
@@ -150,16 +150,16 @@ def process_data(df):
             df[column] = df[column].astype(str)
             df[column] = df[column].replace(['NaN', 'none', 'null', 'nan', 'None', ''], None)
         
-        df[['extract-kb_similarity_to_agent']] = df[['extract-kb_similarity_to_agent']].astype(bool)
-        df[['extract-live_support']] = df[['extract-live_support']].astype(bool)
-        df[['extract-service_to_agent']] = df[['extract-service_to_agent']].astype(bool)
-        df[['extract-complaint_to_agent']] = df[['extract-complaint_to_agent']].astype(bool)
+        df[['extract_kb_similarity_to_agent']] = df[['extract_kb_similarity_to_agent']].astype(bool)
+        df[['extract_live_support']] = df[['extract_live_support']].astype(bool)
+        df[['extract_service_to_agent']] = df[['extract_service_to_agent']].astype(bool)
+        df[['extract_complaint_to_agent']] = df[['extract_complaint_to_agent']].astype(bool)
         # 如果keep_log存在化  讓她是bool的資料格式 如果不存在 放成空值
         df['keep_log'] = df['keep_log'].astype(bool) if 'keep_log' in df else None
 
         # 欄位有空格會出問題
         df = df.rename(columns=lambda x: x.replace(' ', '_'))
-        df=df.rename(columns = {'extract-function_args_connectivity':'extract-function_args_connectivity_'})
+        df=df.rename(columns = {'extract_function_args_connectivity':'extract_function_args_connectivity_'})
         
         # # 因為新舊欄位做的處理
         # if 'extract_KB_similarity_to_agent' in df:
@@ -196,7 +196,7 @@ def insert_data(df, column_list, gcp_site = 'us_online'):
             if col not in df.columns:
                 df[col] = np.nan
         df_new = df[column_list].copy()
-        table_id = f"customer-360-320303.{gcp_site}.csc_aia_chatfaq_log_online"
+        table_id = f"customer-360-320303.{gcp_site}.aia_chatfaq_log_online"
         job_config = bigquery.LoadJobConfig(schema=bq_schema,
             # write_disposition="WRITE_TRUNCATE",)
             write_disposition="WRITE_APPEND",)
@@ -218,7 +218,7 @@ def delete_data(n_days, gcp_site = 'us_online'):
     # 差量更新
     try:
         sql = """
-        delete from `customer-360-320303.%s.csc_chatbot_log_online`
+        delete from `customer-360-320303.%s.aia_chatfaq_log_online`
         where date(chat_create_date) >= current_date('+0800')-%s
         """%(gcp_site, n_days)
         client = gcp_key()
@@ -237,7 +237,7 @@ if '__main__' == __name__:
     df = process_data(df)
     delete_data(n_days = n_days)
     insert_data(df, column_list)
-    fwrite(logfile, '--------Success: %s----------- \n'%(timestamp()))
+    fwrite(logfile, '--------Success(n = %s): %s----------- \n'%(n_days, timestamp()))
 
 
 
@@ -418,9 +418,9 @@ if '__main__' == __name__:
 #         Mail.SendMail(mail_list, mail_content)
         
 #      # # =============================================================================
-#     # all columns check
-#     column_names = df.columns.tolist()
-#     column_data_types = df.dtypes.tolist()
+    # # all columns check
+    # column_names = df_new.columns.tolist()
+    # column_data_types = df_new.dtypes.tolist()
     
 #     # # new column check 
 #     # column_names = [col for col in df.columns if col not in column_list]
@@ -439,21 +439,21 @@ if '__main__' == __name__:
 #     # print("   ")
 #     # print("---------------------------------------------")
     
-#     # # 所需要的欄位
-#     # for column, data_type in zip(column_names, column_data_types):
-#     #     if data_type == 'object':
-#     #         data_type_gcp = 'STRING'
-#     #     elif data_type == 'bool':
-#     #         data_type_gcp = 'BOOLEAN'
-#     #     elif data_type == 'datetime64[ns]':
-#     #         data_type_gcp = 'DATETIME'
-#     #     elif data_type == 'int64':
-#     #         data_type_gcp = 'INTEGER'
-#     #     elif data_type == 'float64':
-#     #         data_type_gcp = 'FLOAT'
-#     #     else :
-#     #         data_type_gcp = 'wrongggggggggggggggggggggg'+'('+str(data_type)+')'
-#     #     print(f'bigquery.SchemaField("{column}", "{data_type_gcp}"), ')
+    # # 所需要的欄位
+    # for column, data_type in zip(column_names, column_data_types):
+    #     if data_type == 'object':
+    #         data_type_gcp = 'STRING'
+    #     elif data_type == 'bool':
+    #         data_type_gcp = 'BOOLEAN'
+    #     elif data_type == 'datetime64[ns]':
+    #         data_type_gcp = 'DATETIME'
+    #     elif data_type == 'int64':
+    #         data_type_gcp = 'INTEGER'
+    #     elif data_type == 'float64':
+    #         data_type_gcp = 'FLOAT'
+    #     else :
+    #         data_type_gcp = 'wrongggggggggggggggggggggg'+'('+str(data_type)+')'
+    #     print(f'bigquery.SchemaField("{column}", "{data_type_gcp}"), ')
     
 #     # # =============================================================================
 
