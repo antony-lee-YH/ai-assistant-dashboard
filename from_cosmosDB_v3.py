@@ -230,7 +230,7 @@ def delete_data(n_days, gcp_site = 'us_online'):
         sys.exit()
 
 
-if '__main__' == __name__:
+def ver1():
     fwrite(logfile, '--------Start: %s----------- \n'%(timestamp()))
     n_days = 3
     df = read_cosmosDB_chatfaq(n_days)
@@ -239,6 +239,8 @@ if '__main__' == __name__:
     insert_data(df, column_list)
     fwrite(logfile, '--------Success(n = %s): %s----------- \n'%(n_days, timestamp()))
 
+if '__main__' == __name__:
+    ver1()
 
 
 # # 檢查資料是否有異常(part1) -----------------------------------------------

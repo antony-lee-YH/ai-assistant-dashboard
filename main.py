@@ -8,9 +8,13 @@ from datetime import datetime, timezone, timedelta
 from google.cloud import bigquery
 from google.oauth2 import service_account
 
+import sys 
+import traceback # for error handling
+
+from time import strftime, localtime
+timestamp = lambda : strftime("%Y-%m-%d %H:%M:%S", localtime())
 
 # mail
-timestamp = lambda : strftime("%Y-%m-%d %H:%M:%S", localtime())
 mail_path = 'D:/Scheduled_Task/AI Assistant Dashboard/mail/' # mail
 import importlib.util
 spec = importlib.util.spec_from_file_location("sendMail", mail_path+"Mail.py")
@@ -21,6 +25,12 @@ with open(mail_path+'mail_list.txt', 'r') as f:
 	ml = f.readlines()
 mail_list = [m.strip() for m in ml if not m.startswith('#')]
 
+# log
+logfile = 'D:/Scheduled_Task/AI Assistant Dashboard/aia_log.txt'
+def fwrite(filename, msg):
+    print(msg)
+    with open(filename, 'a', encoding='utf-8') as fp:
+        fp.write(msg)
 
 
 def gcp_key():
@@ -44,6 +54,21 @@ def get_ts():
     timestamp_10_digits_utc8 = int(midnight_today_utc8.timestamp())
     return timestamp_10_digits_utc8
 
+def query_last_day_data(n_days, gcp_site = 'us_output_tableau'):
+    n_days_ = n_days+1
+    sql = """
+    select 
+        session_date as session_date_pre, 
+        chat_create_date, 
+        session_id, 
+        chat_id, 
+        chat_order as chat_order_pre
+    from `customer-360-320303.%s.aia_cosmos_data`
+    where date(session_date) >= current_date('+0800')-%s
+    """%(gcp_site, n_days_)
+    client = gcp_key()
+    df_gcp = client.query(sql).to_dataframe()
+    return df_gcp
 
 
 def data_preprocessing(end_ts = get_ts(), n_days = 3):
@@ -57,6 +82,31 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
     df = pd.merge(cosmos_chatfaq, cosmos_chatlog, on='chat_id', how='left')
     df = pd.merge(df, cosmos_chatreview, on='chat_id', how='left')
     df = pd.merge(df, cosmos_renderlog, on='chat_id', how='left')
+
+    # 需要多撈前一天資料處理跨天的問題 (chat_order, session_date)
+    df_gcp = query_last_day_data(n_days = n_days, gcp_site = 'us_output_tableau')
+    df_gcp['label'] = 'gcp'
+    df_new = df.copy()[['chat_create_date', 'session_id', 'chat_id', ]]
+    df_new['session_date_pre'] = None
+    df_new['chat_order_pre'] = None
+    df_new['label'] = 'new'
+    df_gcp = df_gcp[~df_gcp['chat_id'].isin(df_new['chat_id'])]
+    df_new = pd.concat([df_new, df_gcp], axis=0)
+    df_new = df_new.sort_values(by=['session_id', 'chat_create_date'])
+    df_new['chat_order'] = df_new.groupby('session_id').cumcount() + 1
+    df_new['session_date'] = df_new.groupby('session_id')['chat_create_date'].transform('min')
+    
+    df_tmp = df_new.copy()[df_new['label'] == 'gcp']
+    df_tmp = df_tmp[(df_tmp['session_date_pre'] != df_tmp['session_date']) | 
+                    (df_tmp['chat_order_pre'] != df_tmp['chat_order'])]
+    if not df_tmp.empty:
+        print('Warning: chat_order or session_date is not correct')
+    
+    df_new = df_new.copy()[df_new['label'] == 'new']
+    df_new = df_new[['session_date', 'chat_id', 'chat_order']]
+
+    df = pd.merge(df, df_new, on=['chat_id'], how='left')
+
 
     # hint_clicks_intent   
     # renderLog.history.conversationType = 2(hint_clicks_intent_pre = true) 
@@ -181,7 +231,7 @@ def insert_data(df, gcp_site = 'us_output_tableau'):
     job = client.load_table_from_dataframe(
         df, table_id, job_config=job_config
     )
-    return job.result()
+
     
 def delete_data(n_days, gcp_site = 'us_output_tableau'):
     sql = """
@@ -190,25 +240,40 @@ def delete_data(n_days, gcp_site = 'us_output_tableau'):
     """%(gcp_site, n_days)
     client = gcp_key()
     client.query(sql)
-    return None
+
 
 def main():
     n_days_ = 1
-    print('Start data preprocessing...')
-    df = data_preprocessing(
-        end_ts = get_ts(),
-        n_days = n_days_
-    )
-    print('Data preprocessing done.')
-    insert_data(df)
-    print('Data inserted.')
-    delete_data(n_days = n_days_)
-    print('Data deleted.')
-    return None
+    txt_ = f'Start data preprocessing... n_days = {n_days_}'
+    fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+    try:
+        df = data_preprocessing(
+            end_ts = get_ts(),
+            n_days = n_days_
+        )
+        txt_ = f'Data preprocessing done. len(df) = {len(df)}'
+        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
 
-
+        delete_data(n_days = n_days_, gcp_site = 'us_output_tableau')
+        txt_ = f'Data deleted.'
+        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        insert_data(df = df, gcp_site = 'us_output_tableau')
+        txt_ = f'Data inserted.'
+        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        mail_content['MESSAGE'] = 'DONE!'
+        Mail.SendMail(mail_list, mail_content)
+        return None
+    except Exception as e:
+        fwrite(logfile, '[%s] Error: %s' %(timestamp(), str(e)+'\n'))
+        tb = traceback.format_exc()
+        fwrite(logfile, tb+'\n')
+        mail_content['MESSAGE'] = '[ERROR]:' + str(e)
+        Mail.SendMail(mail_list, mail_content)
+        sys.exit()
 
 
 if __name__ == '__main__':
-    main()
+    from from_cosmosDB_v3 import ver1
+    ver1()   # 舊版本 更新: aia_chatfaq_log_online (cosmos的資料不處理 直接丟tableau) 如果不用的 麻煩jasmine幫忙註解掉就可以了
+    main()   # 新版本 更新: aia_cosmos_data
 

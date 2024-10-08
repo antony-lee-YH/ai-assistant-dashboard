@@ -67,9 +67,6 @@ def data_process(chatfaq_ls):
     df = pd.DataFrame(chatfaq)
 
     df = df[~df['session_id'].str.lower().str.contains('test')]
-    df = df.sort_values(by=['session_id', 'chat_create_date'])
-    df['chat_order'] = df.groupby('session_id').cumcount() + 1
-    df['session_date'] = df.groupby('session_id')['chat_create_date'].transform('min')
     return df
 
     
