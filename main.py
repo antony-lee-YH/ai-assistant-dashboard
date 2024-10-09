@@ -243,7 +243,7 @@ def delete_data(n_days, gcp_site = 'us_output_tableau'):
 
 
 def main():
-    n_days_ = 1
+    n_days_ = 3
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
     try:

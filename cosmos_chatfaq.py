@@ -1,7 +1,15 @@
 import sys
 import pandas as pd
 from azure.cosmos import CosmosClient
-from common_functions import convert_to_utc_plus_8
+
+
+import pytz
+from datetime import datetime
+
+def convert_to_utc_plus_8(timestamp):
+    timestamp = datetime.utcfromtimestamp(timestamp)
+    timestamp = timestamp.replace(tzinfo=pytz.UTC).astimezone(pytz.timezone('Asia/Taipei'))
+    return timestamp.replace(tzinfo=None)
 
 
 def read_cosmosDB(start_ts, end_ts):
