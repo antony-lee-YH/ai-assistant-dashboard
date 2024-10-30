@@ -35,16 +35,28 @@ def data_process(items):
         rating = chat.get("rating", None)
         feedback_message_session = sessionId if rating!=None else None
         id_ = chat.get("id", None)
-        for chat2 in chat.get("chats", []):
+        chat_list = chat.get("chats", [])
+        if len(chat_list) == 0:
             chat_review.append({
-                "chat_id": chat2.get("chatId", None),
-                "feedback_chat_rating": chat2.get("rating", None),
-                "feedback_chat_message": chat2.get("message", None),
-                "feedback_chat_type_list": chat2.get("complainTypeList", []),
+                "chat_id": None,
+                "feedback_chat_rating": None,
+                "feedback_chat_message": None,
+                "feedback_chat_type_list": None,
                 "feedback_rating": rating,
                 "feedback_message_session": feedback_message_session,
                 "chat_review_id": id_
             })
+        else:
+            for chat2 in chat_list:
+                chat_review.append({
+                    "chat_id": chat2.get("chatId", None),
+                    "feedback_chat_rating": chat2.get("rating", None),
+                    "feedback_chat_message": chat2.get("message", None),
+                    "feedback_chat_type_list": chat2.get("complainTypeList", []),
+                    "feedback_rating": rating,
+                    "feedback_message_session": feedback_message_session,
+                    "chat_review_id": id_
+                })
 
     df = pd.DataFrame(chat_review)
     df['feedback_chat_rating'] = df['feedback_chat_rating'].astype(float)
@@ -52,7 +64,9 @@ def data_process(items):
 
 def chatreview(start_ts, end_ts):
     ls = read_cosmosDB(start_ts, end_ts)
+    # print(len(ls))
     df = data_process(ls)
+    # print(df.shape)
     return df
 
 

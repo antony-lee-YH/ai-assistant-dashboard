@@ -73,6 +73,7 @@ def data_process_live_support(ls1):
 def data_process_select_product(ls2):
     # 出現轉產品小幫手視窗
     type_df = pd.DataFrame(ls2)
+    type_df = type_df.drop_duplicates().reset_index(drop=True)
     type_df['show_select_product_window'] = True
     return type_df
 

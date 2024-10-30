@@ -3,6 +3,7 @@ from cosmos_chatlog import chatlog
 from cosmos_chatreview import chatreview
 from cosmos_renderlog import renderlog
 import pandas as pd
+import numpy as np
 from datetime import datetime, timezone, timedelta
 
 from google.cloud import bigquery
@@ -78,10 +79,24 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
     cosmos_chatlog = chatlog(start_ts, end_ts)
     cosmos_chatreview = chatreview(start_ts, end_ts)
     cosmos_renderlog = renderlog(start_ts, end_ts)
-
+    
+    # chat_id 可以直接對的資料
     df = pd.merge(cosmos_chatfaq, cosmos_chatlog, on='chat_id', how='left')
-    df = pd.merge(df, cosmos_chatreview, on='chat_id', how='left')
     df = pd.merge(df, cosmos_renderlog, on='chat_id', how='left')
+
+    # chat_id 不能直接對的資料  chatreview
+    cosmos_chatreview_chatid_notna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].notna()]
+    df = pd.merge(df, cosmos_chatreview_chatid_notna, on='chat_id', how='left')
+    cosmos_chatreview_chatid_isna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].isna()]
+    cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna[['feedback_message_session', 'feedback_rating', 'chat_review_id']]
+    cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna.rename(columns={'feedback_message_session':'session_id_', 
+                                                                                  'feedback_rating':'rating', 
+                                                                                  'chat_review_id':'id_'})
+    df = pd.merge(df, cosmos_chatreview_chatid_isna, left_on='session_id', right_on = 'session_id_', how='left')
+    df['feedback_message_session'] = np.where(df['session_id_'].notna(), df['session_id_'], df['feedback_message_session'])
+    df['feedback_rating'] = np.where(df['rating'].notna(), df['rating'], df['feedback_rating'])
+    df['chat_review_id'] = np.where(df['id_'].notna(), df['id_'], df['chat_review_id'])
+    df = df.drop(columns = ['session_id_', 'rating', 'id_'])
 
     # 需要多撈前一天資料處理跨天的問題 (chat_order, session_date)
     df_gcp = query_last_day_data(n_days = n_days, gcp_site = 'us_output_tableau')
