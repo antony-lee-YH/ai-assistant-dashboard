@@ -2,6 +2,7 @@ from cosmos_chatfaq import chatfaq
 from cosmos_chatlog import chatlog
 from cosmos_chatreview import chatreview
 from cosmos_renderlog import renderlog
+from word_cloud import word_cloud_prcoess
 import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, timedelta
@@ -134,7 +135,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
 
 
     # 文字雲
-    df['user_question_english_list'] = ''
+    df = word_cloud_prcoess(df)
 
     # 清除查資料用的id
     df = df.drop(columns = ['renderlog_id', 'chat_review_id'])
@@ -199,6 +200,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
 
 def insert_data(df, gcp_site = 'us_output_tableau'):
     table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data"
+    # table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_test"
     job_config = bigquery.LoadJobConfig(schema=[
         bigquery.SchemaField("cus_id", "STRING"), 
         bigquery.SchemaField("user_input", "STRING"), 
@@ -258,6 +260,7 @@ def delete_data(n_days, gcp_site = 'us_output_tableau'):
 
 
 def main():
+    fwrite(logfile, '-------'))
     n_days_ = 3
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))

@@ -1,5 +1,6 @@
 import re
 import spacy
+import numpy as np
 from spacy.lang.en import English
 
 
@@ -27,38 +28,36 @@ def remove_stopwords(tokens):
 
 
 
-def prcoess_data(df):
-    nlp = spacy.load("en_core_web_sm") # for 詞性還原
-    nlp_eng = English() # for 停用詞處理
-
-    df['question_split'] = df['question_'].apply(clean_mark)
-    ## 資料處理
+def word_cloud_prcoess(df):
     try:
         nlp = spacy.load("en_core_web_sm") # for 詞性還原
         nlp_eng = English() # for 停用詞處理
     
-        # ### strat
-        df['question'] = df['question_'].apply(clean_mark)
-        
+        df['question_split'] = df['user_question_english'].apply(clean_mark)
         lemma_results = []
-    
-        for row in df['question_1']:
+        for row in df['question_split']:
             lemmatized_text = perform_lemmatization(nlp, str(row))
             lemmatized_text = remove_stopwords(lemmatized_text)
             lemma_results.append(lemmatized_text)
-        df['question_2'] = np.array(lemma_results).tolist()
+        df['user_question_english_list'] = np.array(lemma_results, dtype=object).tolist()
+        df['user_question_english_list'] = df['user_question_english_list'].apply(lambda x: ",".join(x) if isinstance(x, list) else x)
         
-        df = df.explode('question_2')
-    
-        df = df[['chat_id', 'question_', 'question_1', 'question_2', 'chat_create_date']]
-        df['sync_cdt'] = pd.to_datetime(datetime.now())
-        
-        fwrite(logfile, '-----------(word cloud)Susses! %s Prcoess Data: %s --------------- \n' %(timestamp(), df.shape[0]))
-        
+        df = df.drop('question_split', axis=1)
         return df
         
     except Exception as e:
-        fwrite(logfile, '[%s] Date Processing Error(word cloud prcoess_data): %s' %(timestamp(), str(e)+'\n'))
-        mail_content['MESSAGE'] = '[Date Processing Error(word cloud prcoess_data)]:' + str(e)
-        Mail.SendMail(mail_list, mail_content)
-        sys.exit()
+        raise Exception('[woed_cloud.py Error]: %s' %(str(e)+'\n'))
+
+if __name__ == '__main__':
+    import pandas as pd
+    ls = [{
+        'chat_id': 'a46553f6-eabf-469b-94b7-6b0cc6b141c8', 
+        'user_question_english': 'hello, does the vc209t have ce certification'
+        },
+        {
+        'chat_id': 'ce03b907-ddf3-4803-af05-ffef575f9696', 
+        'user_question_english': 'bluetooth security label'
+        }]
+    df = pd.DataFrame(ls)
+    df = word_cloud_prcoess(df)
+    print(df)
