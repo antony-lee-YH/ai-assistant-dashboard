@@ -48,10 +48,11 @@ def data_process(renderlog_ls):
             })
 
     df = pd.DataFrame(renderlog)
-    df_ = df.copy()[~(df["conversation_type"] == 4)].reset_index(drop=True)
+    df_ = df.copy()
     df_["greeting_hint_clicks"] = df_["conversation_type"].apply(lambda x: True if x == 1 else False)
     df_["hint_clicks_intent_pre"] = df_["conversation_type"].apply(lambda x: True if x == 2 else False)
     df_["submit_select_product"] = df_["conversation_type"].apply(lambda x: True if x == 5 else False)
+    df_["more_rec_clicks"] = df_["conversation_type"].apply(lambda x: True if x == 6 else False)
     return df_
 
 def renderlog(start_ts, end_ts):
