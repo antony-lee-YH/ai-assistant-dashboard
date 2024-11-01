@@ -291,7 +291,7 @@ def main():
 
 
 if __name__ == '__main__':
-    from from_cosmosDB_v3 import ver1
+    # from from_cosmosDB_v3 import ver1
     # ver1()   # 舊版本 更新: aia_chatfaq_log_online (cosmos的資料不處理 直接丟tableau)
     main()   # 新版本 更新: aia_cosmos_data
 
