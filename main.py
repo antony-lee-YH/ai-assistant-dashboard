@@ -260,7 +260,7 @@ def delete_data(n_days, gcp_site = 'us_output_tableau'):
 
 
 def main():
-    fwrite(logfile, '-------'))
+    fwrite(logfile, '-------')
     n_days_ = 3
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
@@ -291,7 +291,7 @@ def main():
 
 
 if __name__ == '__main__':
-    from from_cosmosDB_v3 import ver1
+    # from from_cosmosDB_v3 import ver1
     # ver1()   # 舊版本 更新: aia_chatfaq_log_online (cosmos的資料不處理 直接丟tableau)
     main()   # 新版本 更新: aia_cosmos_data
 
