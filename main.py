@@ -273,11 +273,15 @@ def main():
         fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
 
         delete_data(n_days = n_days_, gcp_site = 'us_output_tableau')
+        delete_data(n_days = n_days_, gcp_site = 'eu_dev')
         txt_ = f'Data deleted.'
         fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        
         insert_data(df = df, gcp_site = 'us_output_tableau')
+        insert_data(df = df, gcp_site = 'eu_dev')
         txt_ = f'Data inserted.'
         fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        
         mail_content['MESSAGE'] = 'DONE!'
         Mail.SendMail(mail_list, mail_content)
         return None
