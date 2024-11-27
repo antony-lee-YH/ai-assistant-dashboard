@@ -73,19 +73,21 @@ def query_last_day_data(n_days, gcp_site = 'us_output_tableau'):
     return df_gcp
 
 
-def data_preprocessing(end_ts = get_ts(), n_days = 3):
+def data_preprocessing(end_ts = get_ts(), n_days = 1):
     # Load data
     start_ts = end_ts - n_days * 86400
-    cosmos_chatfaq = chatfaq(start_ts, end_ts)
-    cosmos_chatlog = chatlog(start_ts, end_ts)
-    cosmos_chatreview = chatreview(start_ts, end_ts)
-    cosmos_renderlog = renderlog(start_ts, end_ts)
+    cosmos_renderlog, mini_ts = renderlog(start_ts, end_ts)
+    mini_ts = mini_ts-86400
+    cosmos_chatfaq = chatfaq(mini_ts, end_ts)
+    cosmos_chatlog = chatlog(mini_ts, end_ts)
+    cosmos_chatreview = chatreview(mini_ts, end_ts)
     
+    # 以 renderlog 為主表 開始往後確認資料
     # chat_id 可以直接對的資料
-    df = pd.merge(cosmos_chatfaq, cosmos_chatlog, on='chat_id', how='left')
-    df = pd.merge(df, cosmos_renderlog, on='chat_id', how='left')
+    df = pd.merge(cosmos_renderlog, cosmos_chatfaq, on='chat_id', how='left')
+    df = pd.merge(df, cosmos_chatlog, on='chat_id', how='left')
 
-    # chat_id 不能直接對的資料  chatreview
+    # chat_id 不能直接對的資料(如果針對整個session的評論 只有session_id)  chatreview
     cosmos_chatreview_chatid_notna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].notna()]
     df = pd.merge(df, cosmos_chatreview_chatid_notna, on='chat_id', how='left')
     cosmos_chatreview_chatid_isna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].isna()]
@@ -99,36 +101,11 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
     df['chat_review_id'] = np.where(df['id_'].notna(), df['id_'], df['chat_review_id'])
     df = df.drop(columns = ['session_id_', 'rating', 'id_'])
 
-    # 需要多撈前一天資料處理跨天的問題 (chat_order, session_date)
-    df_gcp = query_last_day_data(n_days = n_days, gcp_site = 'us_output_tableau')
-    df_gcp['label'] = 'gcp'
-    df_new = df.copy()[['chat_create_date', 'session_id', 'chat_id', ]]
-    df_new['session_date_pre'] = None
-    df_new['chat_order_pre'] = None
-    df_new['label'] = 'new'
-    df_gcp = df_gcp[~df_gcp['chat_id'].isin(df_new['chat_id'])]
-    df_new = pd.concat([df_new, df_gcp], axis=0)
-    df_new = df_new.sort_values(by=['session_id', 'chat_create_date'])
-    df_new['chat_order'] = df_new.groupby('session_id').cumcount() + 1
-    df_new['session_date'] = df_new.groupby('session_id')['chat_create_date'].transform('min')
-    
-    df_tmp = df_new.copy()[df_new['label'] == 'gcp']
-    df_tmp = df_tmp[(df_tmp['session_date_pre'] != df_tmp['session_date']) | 
-                    (df_tmp['chat_order_pre'] != df_tmp['chat_order'])]
-    if not df_tmp.empty:
-        print('Warning: chat_order or session_date is not correct')
-    
-    df_new = df_new.copy()[df_new['label'] == 'new']
-    df_new = df_new[['session_date', 'chat_id', 'chat_order']]
-
-    df = pd.merge(df, df_new, on=['chat_id'], how='left')
-
-
     # hint_clicks_intent   
     # renderLog.history.conversationType = 2(hint_clicks_intent_pre = true) 
     # 條件下 前一句的 chatfaq.extract.intent_type2(intent_type2)
     df_ = df.copy()[['session_id', 'chat_order', 'intent_type2']].rename(columns={'intent_type2': 'intent_type2_pre'})
-    df_['chat_order'] = df_['chat_order'] - 1
+    df_['chat_order'] = df_['chat_order'] + 1
     df = pd.merge(df, df_, on=['session_id', 'chat_order'], how='left')  
     df['hint_clicks_intent'] = df.apply(lambda row: row['intent_type2_pre'] if row['hint_clicks_intent_pre'] == True else None, axis=1) #
     df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre'])
@@ -141,17 +118,15 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
     df = df.drop(columns = ['renderlog_id', 'chat_review_id'])
 
     # 所有欄位
-    df = df[["cus_id","user_input","session_id","chat_id","chat_order","site","system_code",
-    "session_date","chat_create_date_ts","chat_create_date","kb_list","product_line_mkt",
-    "product_line_csc","complaint_level","intent_type1","intent_type2","intent_source",
-    "intent_similarity","faq_similarity","request_series","policy_violation",
-    "user_question_english","user_question_english_list","merge_user_input",
-    "conversation_type","greeting_hint_clicks","hint_clicks_intent","chat_like_flag",
-    "switchboard_replay_date","switchboard_replay_date_ts","feedback_chat_rating", #
-    "feedback_chat_message","feedback_chat_type_list","feedback_rating",
-    "feedback_message_session","show_live_support_window","show_select_product_window",
-    "submit_select_product","first_response_time",
-    ]]
+    df = df[[
+        "session_date","session_id","chat_id","site","chat_order","system_code","chat_time","conversation_type",
+        "cus_id","user_input","chat_create_date_ts","chat_create_date","kb_list","product_line_mkt","product_line_csc",
+        "complaint_level","intent_type1","intent_type2","intent_source","intent_similarity","faq_similarity",
+        "request_series","policy_violation","user_question_english","user_question_english_list","merge_user_input",
+        "greeting_hint_clicks","hint_clicks_intent","more_rec_clicks","chat_like_flag","switchboard_replay_date",
+        "switchboard_replay_date_ts","feedback_chat_rating","feedback_chat_message","feedback_chat_type_list",
+        "feedback_rating","feedback_message_session","show_live_support_window","show_select_product_window",
+        "submit_select_product","first_response_time",]]
     df['show_live_support_window'] = df['show_live_support_window'].astype(bool)
     df['show_select_product_window'] = df['show_select_product_window'].astype(bool)
     df['feedback_rating'] = df['feedback_rating'].astype(float)
@@ -198,18 +173,20 @@ def data_preprocessing(end_ts = get_ts(), n_days = 3):
 # # =============================================================================
 
 
-def insert_data(df, gcp_site = 'us_output_tableau'):
-    table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data"
+def insert_data(df, gcp_site = 'us_dev'):
+    table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_tmp"
     # table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_test"
     job_config = bigquery.LoadJobConfig(schema=[
-        bigquery.SchemaField("cus_id", "STRING"), 
-        bigquery.SchemaField("user_input", "STRING"), 
+        bigquery.SchemaField("session_date", "DATETIME"), 
         bigquery.SchemaField("session_id", "STRING"), 
         bigquery.SchemaField("chat_id", "STRING"), 
-        bigquery.SchemaField("chat_order", "INTEGER"), 
         bigquery.SchemaField("site", "STRING"), 
+        bigquery.SchemaField("chat_order", "INTEGER"), 
         bigquery.SchemaField("system_code", "STRING"), 
-        bigquery.SchemaField("session_date", "DATETIME"), 
+        bigquery.SchemaField("chat_time", "DATETIME"),
+        bigquery.SchemaField("conversation_type", "INTEGER"), 
+        bigquery.SchemaField("cus_id", "STRING"), 
+        bigquery.SchemaField("user_input", "STRING"), 
         bigquery.SchemaField("chat_create_date_ts", "INTEGER"), 
         bigquery.SchemaField("chat_create_date", "DATETIME"), 
         bigquery.SchemaField("kb_list", "STRING"), 
@@ -226,9 +203,9 @@ def insert_data(df, gcp_site = 'us_output_tableau'):
         bigquery.SchemaField("user_question_english", "STRING"), 
         bigquery.SchemaField("user_question_english_list", "STRING"), 
         bigquery.SchemaField("merge_user_input", "STRING"), 
-        bigquery.SchemaField("conversation_type", "INTEGER"), 
         bigquery.SchemaField("greeting_hint_clicks", "BOOLEAN"), 
         bigquery.SchemaField("hint_clicks_intent", "STRING"), 
+        bigquery.SchemaField("more_rec_clicks", "BOOLEAN"),
         bigquery.SchemaField("chat_like_flag", "FLOAT"), 
         bigquery.SchemaField("switchboard_replay_date", "DATETIME"), 
         bigquery.SchemaField("switchboard_replay_date_ts", "INTEGER"), 
@@ -250,13 +227,13 @@ def insert_data(df, gcp_site = 'us_output_tableau'):
     )
 
     
-def delete_data(n_days, gcp_site = 'us_output_tableau'):
-    sql = """
-    delete from `customer-360-320303.%s.aia_cosmos_data`
-    where date(chat_create_date) >= current_date('+0800')-%s
-    """%(gcp_site, n_days)
-    client = gcp_key()
-    client.query(sql)
+# def delete_data(n_days, gcp_site = 'us_output_tableau'):
+#     sql = """
+#     delete from `customer-360-320303.%s.aia_cosmos_data`
+#     where date(chat_create_date) >= current_date('+0800')-%s
+#     """%(gcp_site, n_days)
+#     client = gcp_key()
+#     client.query(sql)
 
 
 def main():
@@ -272,12 +249,12 @@ def main():
         txt_ = f'Data preprocessing done. len(df) = {len(df)}'
         fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
 
-        delete_data(n_days = n_days_, gcp_site = 'us_output_tableau')
-        txt_ = f'Data deleted.'
-        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
-        insert_data(df = df, gcp_site = 'us_output_tableau')
-        txt_ = f'Data inserted.'
-        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        # delete_data(n_days = n_days_, gcp_site = 'us_output_tableau')
+        # txt_ = f'Data deleted.'
+        # fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        # insert_data(df = df, gcp_site = 'us_output_tableau')
+        # txt_ = f'Data inserted.'
+        # fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
         mail_content['MESSAGE'] = 'DONE!'
         Mail.SendMail(mail_list, mail_content)
         return None

@@ -2,10 +2,15 @@ import sys
 import pandas as pd
 from azure.cosmos import CosmosClient
 
+import pytz
+from datetime import datetime
+
+def convert_to_utc_plus_8(timestamp):
+    timestamp = datetime.utcfromtimestamp(timestamp)
+    timestamp = timestamp.replace(tzinfo=pytz.UTC).astimezone(pytz.timezone('Asia/Taipei'))
+    return timestamp.replace(tzinfo=None)
 
 def read_cosmosDB(start_ts, end_ts):
-    start_ts_ = start_ts-86400
-    end_ts_ = end_ts+86400
 
     url = "https://aocc-cosmosdb.documents.azure.com:443"
     key = "w8La4vFtkLYrDhCRoLsnsN64fPEnlQSqwby9UPj8fgPQnDadnym7T8YDGhDNJai4wKaOmh5cR2d1ACDb5ASlwA=="
@@ -19,7 +24,7 @@ def read_cosmosDB(start_ts, end_ts):
     container = database.get_container_client(container_name)
 
     # 開始讀的內容
-    query = f"SELECT * FROM c WHERE c._ts >= {start_ts_} and c._ts < {end_ts_}"
+    query = f"SELECT * FROM c WHERE c._ts >= {start_ts} and c._ts < {end_ts}"
     results = container.query_items(query, enable_cross_partition_query=True)
     renderlog_ls = [item for item in results]
     
@@ -28,11 +33,21 @@ def read_cosmosDB(start_ts, end_ts):
     return renderlog_ls
 
 def data_process(renderlog_ls):
+    mini_ts = 9999999999  # 紀錄這次更新資料的最小時間 提供其他的 container 找資料
     renderlog = []
     seen_chat_ids = set()
     for item in renderlog_ls:
+        chat_order = 1
         id_ = item.get("id", "")
+        session_id = item.get("sessionId", "")
+        site = item.get("websiteCode", "")
+        system_code = item.get("systemCode", "")
         for history_item in item.get("history", []):
+            chat_time = history_item.get("chatTime", 0)
+            if chat_order == 1:
+                session_date = convert_to_utc_plus_8(chat_time)
+                if chat_time < mini_ts:
+                    mini_ts = chat_time
 
             # 如果有選擇小幫手的話 同一個chat id 會有兩筆 這個流程保證chat id 不會重複
             chat_id = history_item.get("chatId", "")
@@ -41,11 +56,17 @@ def data_process(renderlog_ls):
             seen_chat_ids.add(chat_id) #
             
             renderlog.append({
+                "session_id" : session_id,
+                "session_date" : session_date,
+                "chat_time" : convert_to_utc_plus_8(chat_time),
+                "site" : site,
+                "system_code" : system_code,
+                "chat_order" : chat_order,
                 "chat_id" : history_item.get("chatId", ""),
                 "conversation_type" : history_item.get("conversationType", None),
-                # "more_rec_clicks_pre" : history_item.get("returnChatType2", None),
                 "renderlog_id" : id_,
             })
+            chat_order += 1
 
     df = pd.DataFrame(renderlog)
     df_ = df.copy()
@@ -53,16 +74,16 @@ def data_process(renderlog_ls):
     df_["hint_clicks_intent_pre"] = df_["conversation_type"].apply(lambda x: True if x == 2 else False)
     df_["submit_select_product"] = df_["conversation_type"].apply(lambda x: True if x == 5 else False)
     df_["more_rec_clicks"] = df_["conversation_type"].apply(lambda x: True if x == 6 else False)
-    return df_
+    return df_, mini_ts
 
 def renderlog(start_ts, end_ts):
     ls = read_cosmosDB(start_ts, end_ts)
-    df = data_process(ls)
-    return df
+    df, mini_ts = data_process(ls)
+    return df, mini_ts
 
 
 if __name__ == "__main__":
-    start_ts= 1727107200 # 2024/9/24
-    end_ts = 1727193600 # 2024/9/25
+    start_ts= 1732464000 # 2024/11/25
+    end_ts = 1732636800 # 2024/11/27
     df = renderlog(start_ts, end_ts)
     print(df.head())

@@ -3,9 +3,6 @@ import pandas as pd
 from azure.cosmos import CosmosClient
 
 def read_cosmosDB(start_ts, end_ts):
-    start_ts_ = start_ts - 86400
-    end_ts_ = end_ts + 86400
-
     url = "https://aocc-cosmosdb.documents.azure.com:443"
     key = "w8La4vFtkLYrDhCRoLsnsN64fPEnlQSqwby9UPj8fgPQnDadnym7T8YDGhDNJai4wKaOmh5cR2d1ACDb5ASlwA=="
 
@@ -18,7 +15,7 @@ def read_cosmosDB(start_ts, end_ts):
     container = database.get_container_client(container_name)
 
     # 開始讀的內容
-    query = f"SELECT * FROM c WHERE c._ts >= {start_ts_} and c._ts < {end_ts_}"
+    query = f"SELECT * FROM c WHERE c._ts >= {start_ts} and c._ts < {end_ts}"
     results = container.query_items(query, enable_cross_partition_query=True)
     items = [item for item in results]
     

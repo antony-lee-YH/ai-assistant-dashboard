@@ -47,10 +47,7 @@ def data_process(chatfaq_ls):
         chatfaq.append({
             "cus_id": chat.get("cus_id", None),
             "user_input": chat.get("user_input", None),
-            "session_id": chat.get("session_id", ""),
             "chat_id": chat.get("chat_id", ""),
-            "site": chat.get("site", ""),
-            "system_code": chat.get("system_code", ""),
             "chat_create_date_ts": chat.get("chat_create_date", 0),
             "chat_create_date": convert_to_utc_plus_8(chat.get("chat_create_date", 0)),
             "kb_list": chat.get("kb_list", []),
@@ -73,13 +70,8 @@ def data_process(chatfaq_ls):
         })
 
     df = pd.DataFrame(chatfaq)
-
-    df = df[~df['session_id'].str.lower().str.contains('test')]
     return df
 
-    
-# 檢查必給的欄位有沒有都有值
-# ..
 def chatfaq(start_ts, end_ts):
     ls = read_cosmosDB(start_ts, end_ts)
     df = data_process(ls)
