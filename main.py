@@ -88,18 +88,21 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     df = pd.merge(df, cosmos_chatlog, on='chat_id', how='left')
 
     # chat_id 不能直接對的資料(如果針對整個session的評論 只有session_id)  chatreview
+    ### step1 針對chat評論的 直接串接
     cosmos_chatreview_chatid_notna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].notna()]
     df = pd.merge(df, cosmos_chatreview_chatid_notna, on='chat_id', how='left')
-    cosmos_chatreview_chatid_isna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].isna()]
+    ### step2 針對session評論的 用session_id串接
+    cosmos_chatreview_chatid_isna = cosmos_chatreview.copy()[cosmos_chatreview['feedback_message_session'].notna()]
     cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna[['feedback_message_session', 'feedback_rating', 'chat_review_id']]
     cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna.rename(columns={'feedback_message_session':'session_id_', 
                                                                                   'feedback_rating':'rating', 
                                                                                   'chat_review_id':'id_'})
     df = pd.merge(df, cosmos_chatreview_chatid_isna, left_on='session_id', right_on = 'session_id_', how='left')
+    ### step3 合併兩個結果
     df['feedback_message_session'] = np.where(df['session_id_'].notna(), df['session_id_'], df['feedback_message_session'])
     df['feedback_rating'] = np.where(df['rating'].notna(), df['rating'], df['feedback_rating'])
     df['chat_review_id'] = np.where(df['id_'].notna(), df['id_'], df['chat_review_id'])
-    df = df.drop(columns = ['session_id_', 'rating', 'id_'])
+    df = df.drop(columns = ['session_id_', 'rating', 'id_'])#
 
     # hint_clicks_intent   
     # renderLog.history.conversationType = 2(hint_clicks_intent_pre = true) 
@@ -108,7 +111,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     df_['chat_order'] = df_['chat_order'] + 1
     df = pd.merge(df, df_, on=['session_id', 'chat_order'], how='left')  
     df['hint_clicks_intent'] = df.apply(lambda row: row['intent_type2_pre'] if row['hint_clicks_intent_pre'] == True else None, axis=1) #
-    df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre'])
+    df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre'])#
 
 
     # 文字雲
@@ -124,7 +127,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
         "complaint_level","intent_type1","intent_type2","intent_source","intent_similarity","faq_similarity",
         "request_series","policy_violation","user_question_english","user_question_english_list","merge_user_input",
         "greeting_hint_clicks","hint_clicks_intent","more_rec_clicks","chat_like_flag","switchboard_replay_date",
-        "switchboard_replay_date_ts","feedback_chat_rating","feedback_chat_message","feedback_chat_type_list",
+        "switchboard_replay_date_ts","feedback_chat_rating","feedback_message","feedback_chat_message","feedback_chat_type_list",
         "feedback_rating","feedback_message_session","show_live_support_window","show_select_product_window",
         "submit_select_product","first_response_time",]]
     df['show_live_support_window'] = df['show_live_support_window'].astype(bool)
@@ -174,7 +177,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
 
 
 def insert_data(df, gcp_site = 'us_dev'):
-    table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_tmp"
+    table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_daily"
     # table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_test"
     job_config = bigquery.LoadJobConfig(schema=[
         bigquery.SchemaField("session_date", "DATETIME"), 
@@ -214,6 +217,7 @@ def insert_data(df, gcp_site = 'us_dev'):
         bigquery.SchemaField("feedback_chat_type_list", "STRING"), 
         bigquery.SchemaField("feedback_rating", "FLOAT"), 
         bigquery.SchemaField("feedback_message_session", "STRING"), 
+        bigquery.SchemaField("feedback_message", "STRING"), 
         bigquery.SchemaField("show_live_support_window", "BOOLEAN"), 
         bigquery.SchemaField("show_select_product_window", "BOOLEAN"), 
         bigquery.SchemaField("submit_select_product", "BOOLEAN"), 
@@ -238,7 +242,7 @@ def insert_data(df, gcp_site = 'us_dev'):
 
 def main():
     fwrite(logfile, '-------'))
-    n_days_ = 3
+    n_days_ = 1
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
     try:
