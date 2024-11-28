@@ -3,12 +3,10 @@ from cosmos_chatlog import chatlog
 from cosmos_chatreview import chatreview
 from cosmos_renderlog import renderlog
 from word_cloud import word_cloud_prcoess
+from update_gcp import update_gcp
 import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, timedelta
-
-from google.cloud import bigquery
-from google.oauth2 import service_account
 
 import sys 
 import traceback # for error handling
@@ -35,17 +33,6 @@ def fwrite(filename, msg):
         fp.write(msg)
 
 
-def gcp_key():
-    key_path = "./customer-360-320303-33fa0c1e123a.json"
-    credentials = service_account.Credentials.from_service_account_file(
-        key_path,
-        scopes=["https://www.googleapis.com/auth/cloud-platform"],)
-
-    client = bigquery.Client(
-        credentials=credentials,
-        project=credentials.project_id,)   
-    return client
-
 
 def get_ts():
     # Create a timezone for UTC+8
@@ -55,22 +42,6 @@ def get_ts():
     # Convert to a 10-digit timestamp
     timestamp_10_digits_utc8 = int(midnight_today_utc8.timestamp())
     return timestamp_10_digits_utc8
-
-def query_last_day_data(n_days, gcp_site = 'us_output_tableau'):
-    n_days_ = n_days+1
-    sql = """
-    select 
-        session_date as session_date_pre, 
-        chat_create_date, 
-        session_id, 
-        chat_id, 
-        chat_order as chat_order_pre
-    from `customer-360-320303.%s.aia_cosmos_data`
-    where date(session_date) >= current_date('+0800')-%s
-    """%(gcp_site, n_days_)
-    client = gcp_key()
-    df_gcp = client.query(sql).to_dataframe()
-    return df_gcp
 
 
 def data_preprocessing(end_ts = get_ts(), n_days = 1):
@@ -144,104 +115,8 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
 
 
 
-# # =============================================================================
-# column_names = df.columns.tolist()
-# column_data_types = df.dtypes.tolist()
-   
-# # # 所有欄位列表
-# for column in column_names:
-#     print(f'"{column}"', end=', ')
-   
-# print("   ")
-# print("---------------------------------------------")
-   
-# # 所需要的欄位
-# for column, data_type in zip(column_names, column_data_types):
-#     if data_type == 'object':
-#         data_type_gcp = 'STRING'
-#     elif data_type == 'bool':
-#         data_type_gcp = 'BOOLEAN'
-#     elif data_type == 'datetime64[ns]':
-#         data_type_gcp = 'DATETIME'
-#     elif data_type == 'int64':
-#         data_type_gcp = 'INTEGER'
-#     elif data_type == 'int32':
-#         data_type_gcp = 'INTEGER'
-#     elif data_type == 'float64':
-#         data_type_gcp = 'FLOAT'
-#     else :
-#         data_type_gcp = 'wrongggggggggggggggggggggg'+'('+str(data_type)+')'
-#     print(f'bigquery.SchemaField("{column}", "{data_type_gcp}"), ')
-   
-# # =============================================================================
-
-
-def insert_data(df, gcp_site = 'us_dev'):
-    table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_daily"
-    # table_id = f"customer-360-320303.{gcp_site}.aia_cosmos_data_test"
-    job_config = bigquery.LoadJobConfig(schema=[
-        bigquery.SchemaField("session_date", "DATETIME"), 
-        bigquery.SchemaField("session_id", "STRING"), 
-        bigquery.SchemaField("chat_id", "STRING"), 
-        bigquery.SchemaField("site", "STRING"), 
-        bigquery.SchemaField("chat_order", "INTEGER"), 
-        bigquery.SchemaField("system_code", "STRING"), 
-        bigquery.SchemaField("chat_time", "DATETIME"),
-        bigquery.SchemaField("conversation_type", "INTEGER"), 
-        bigquery.SchemaField("cus_id", "STRING"), 
-        bigquery.SchemaField("user_input", "STRING"), 
-        bigquery.SchemaField("chat_create_date_ts", "INTEGER"), 
-        bigquery.SchemaField("chat_create_date", "DATETIME"), 
-        bigquery.SchemaField("kb_list", "STRING"), 
-        bigquery.SchemaField("product_line_mkt", "STRING"), 
-        bigquery.SchemaField("product_line_csc", "STRING"), 
-        bigquery.SchemaField("complaint_level", "STRING"), 
-        bigquery.SchemaField("intent_type1", "STRING"), 
-        bigquery.SchemaField("intent_type2", "STRING"), 
-        bigquery.SchemaField("intent_source", "STRING"), 
-        bigquery.SchemaField("intent_similarity", "FLOAT"), 
-        bigquery.SchemaField("faq_similarity", "FLOAT"), 
-        bigquery.SchemaField("request_series", "STRING"), 
-        bigquery.SchemaField("policy_violation", "BOOLEAN"), 
-        bigquery.SchemaField("user_question_english", "STRING"), 
-        bigquery.SchemaField("user_question_english_list", "STRING"), 
-        bigquery.SchemaField("merge_user_input", "STRING"), 
-        bigquery.SchemaField("greeting_hint_clicks", "BOOLEAN"), 
-        bigquery.SchemaField("hint_clicks_intent", "STRING"), 
-        bigquery.SchemaField("more_rec_clicks", "BOOLEAN"),
-        bigquery.SchemaField("chat_like_flag", "FLOAT"), 
-        bigquery.SchemaField("switchboard_replay_date", "DATETIME"), 
-        bigquery.SchemaField("switchboard_replay_date_ts", "INTEGER"), 
-        bigquery.SchemaField("feedback_chat_rating", "FLOAT"), 
-        bigquery.SchemaField("feedback_chat_message", "STRING"), 
-        bigquery.SchemaField("feedback_chat_type_list", "STRING"), 
-        bigquery.SchemaField("feedback_rating", "FLOAT"), 
-        bigquery.SchemaField("feedback_message_session", "STRING"), 
-        bigquery.SchemaField("feedback_message", "STRING"), 
-        bigquery.SchemaField("show_live_support_window", "BOOLEAN"), 
-        bigquery.SchemaField("show_select_product_window", "BOOLEAN"), 
-        bigquery.SchemaField("submit_select_product", "BOOLEAN"), 
-        bigquery.SchemaField("first_response_time", "FLOAT"), 
-    ],
-        write_disposition="WRITE_APPEND",)
-
-    client = gcp_key()
-    job = client.load_table_from_dataframe(
-        df, table_id, job_config=job_config
-    )
-
-    
-# def delete_data(n_days, gcp_site = 'us_output_tableau'):
-#     sql = """
-#     delete from `customer-360-320303.%s.aia_cosmos_data`
-#     where date(chat_create_date) >= current_date('+0800')-%s
-#     """%(gcp_site, n_days)
-#     client = gcp_key()
-#     client.query(sql)
-
-
 def main():
-    fwrite(logfile, '-------'))
+    fwrite(logfile, '-------')
     n_days_ = 1
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
@@ -253,12 +128,9 @@ def main():
         txt_ = f'Data preprocessing done. len(df) = {len(df)}'
         fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
 
-        # delete_data(n_days = n_days_, gcp_site = 'us_output_tableau')
-        # txt_ = f'Data deleted.'
-        # fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
-        # insert_data(df = df, gcp_site = 'us_output_tableau')
-        # txt_ = f'Data inserted.'
-        # fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+        update_gcp(df)
+        txt_ = f'GCP updated done. len(df) = {len(df)}'
+        fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
         mail_content['MESSAGE'] = 'DONE!'
         Mail.SendMail(mail_list, mail_content)
         return None
