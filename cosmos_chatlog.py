@@ -32,26 +32,52 @@ def read_cosmosDB(start_ts, end_ts):
 
 
 def data_process_response_time(ls1):
-    # 回應時間
+    # 回應時間   chatLog.chatRender.result.renderTime-chatLog.requestTime (jira DV2IN1-27135)
+    # null 情況
+    # (1). 相減<=0 
+    # (2). log找不到欄位
+    # (3). 同一個chat id 有多筆(ex小幫手) teams和pm確認過 給null
     chatlog = []
+    #  處理多筆問題  => 同一個chat id 有多筆
+    seen_chat_ids = set()
+    repeated_chat_ids = set()
     for chat in ls1:
-        start_time = chat.get("chatRenderRequest", {}).get("chatTime", None)
-        end_time = (chat.get("chatRender", {}).get("result", {})or {}).get("renderTime", None)
+        chat_id = chat.get("chatId", None)
+        if chat_id in seen_chat_ids:
+            repeated_chat_ids.add(chat_id)
+        else:
+            seen_chat_ids.add(chat_id)
+    
+    seen_chat_ids.clear() # 清空 seen_chat_ids
+
+    for chat in ls1:
+        chat_id = chat.get("chatId", None)
+        if chat_id in repeated_chat_ids or chat_id in seen_chat_ids:
+            if chat_id not in seen_chat_ids:
+                chatlog.append({
+                    "chat_id": chat_id,
+                    "first_response_time": None,
+                })
+            seen_chat_ids.add(chat_id)
+            continue
+
+        start_time = chat.get("requestTime", None)
+        end_time = (chat.get("chatRender", {}).get("result", {}) or {}).get("renderTime", None)
+        
+        # 相減<=0 or log找不到欄位
         if start_time is None or end_time is None or end_time - start_time <= 0:
+            # print(f"chat_id: {chat_id} start_time: {start_time} end_time: {end_time}")
             _time = None
         else:
             _time = end_time - start_time
+
         chatlog.append({
-            "chat_id": chat.get("chatId", None),
-            "user_input": chat.get("chatRenderRequest", {}).get("userInput", None),
+            "chat_id": chat_id,
             "first_response_time": _time,
         })
-
-    # 計算回應時間 (如果有小幫手 資料會有兩筆 會膨脹 所以全部分開處理)
-    chatlog_df = pd.DataFrame(chatlog)
-    df_time = chatlog_df.copy()[['chat_id', 'first_response_time']].groupby('chat_id').agg({'first_response_time': 'mean'}).reset_index()
-
-
+        seen_chat_ids.add(chat_id)
+    
+    df_time = pd.DataFrame(chatlog)
     return df_time
 
 def data_process_live_support(ls1):
@@ -94,7 +120,7 @@ def chatlog(start_ts, end_ts):
 
 
 if __name__ == '__main__':
-    start_ts= 1727366400 
+    start_ts= 1727366400 #2024/09/27
     end_ts = 1727366400+86400
     df = chatlog(start_ts, end_ts)
     print(df.head())
