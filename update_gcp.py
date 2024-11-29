@@ -65,16 +65,19 @@ def gcp_key():
    
 # # =============================================================================
 
-def delete_data(gcp_site):
+def truncate_data(gcp_site):
     sql = f"""
 TRUNCATE TABLE `customer-360-320303.{gcp_site}.aia_cosmos_data_daily`
 """
     try:
         client = gcp_key()
-        client.query(sql)
+        query_job = client.query(sql)
+        result = query_job.result()
     except Exception as e:
-        tb = traceback.format_exc()
-        raise Exception(f'GCP delete_data Error: {str(e)}, details: {tb}')
+        # tb = traceback.format_exc()
+        raise Exception(f'GCP truncate_data Error: {str(e)}')
+    finally:
+        client.close()
 
 
 def insert_data(df, gcp_site):
@@ -130,34 +133,61 @@ def insert_data(df, gcp_site):
         job = client.load_table_from_dataframe(
             df, table_id, job_config=job_config
         )
+        job.result() # 確保job順利跑完
     except Exception as e:
         tb = traceback.format_exc()
         raise Exception(f'GCP insert_data Error: {str(e)}, details: {tb}')
+    finally:
+        client.close()
 
     
-def update_in_gcp_code(from_site, to_site):
+def delete_data(from_site, to_site):
     sql = f"""
 DELETE FROM `customer-360-320303.{to_site}.aia_cosmos_data`
 WHERE session_id IN (
   SELECT DISTINCT session_id
   FROM `customer-360-320303.{from_site}.aia_cosmos_data_daily`
 )
-;
+    """
+    try:
+        client = gcp_key()
+        query_job = client.query(sql)
+        result = query_job.result()
+    except Exception as e:
+        tb = traceback.format_exc()
+        raise Exception(f'GCP delete_data Error: {str(e)}, details: {tb}')
+    finally:
+        client.close()
+
+def insert_into_data(from_site, to_site):
+    sql = f"""
 INSERT INTO `customer-360-320303.{to_site}.aia_cosmos_data`
-SELECT *
+SELECT *, current_datetime('+08:00') as last_update
 FROM `customer-360-320303.{from_site}.aia_cosmos_data_daily`
     """
     try:
         client = gcp_key()
-        client.query(sql)
+        query_job = client.query(sql)
+        result = query_job.result()
     except Exception as e:
         tb = traceback.format_exc()
-        raise Exception(f'GCP update_in_gcp_code Error: {str(e)}, details: {tb}')
+        raise Exception(f'GCP insert_into_data Error: {str(e)}, details: {tb}')
+    finally:
+        client.close()
 
 def update_gcp(df):
-    delete_data(gcp_site = 'us_dev')
+    # truncate _daily table => 
+    # insert _daily table => 
+    # delete talbe where session_id in _daily table => 
+    # insert into table
+
+    ## us site  
+    truncate_data(gcp_site = 'us_dev')
     insert_data(df = df, gcp_site = 'us_dev')
-    update_in_gcp_code(from_site = 'us_dev', to_site = 'us_output_tableau')
-    # delete_data(gcp_site = 'eu_dev')
-    # insert_data(df = df, gcp_site = 'eu_dev')
-    # update_in_gcp_code(from_site = 'eu_dev', to_site = 'eu_dev')
+    delete_data(from_site = 'us_dev', to_site = 'us_output_tableau')
+    insert_into_data(from_site = 'us_dev', to_site = 'us_output_tableau')
+    ## eu site  
+    truncate_data(gcp_site = 'eu_dev')
+    insert_data(df = df, gcp_site = 'eu_dev')
+    delete_data(from_site = 'eu_dev', to_site = 'eu_dev')
+    insert_into_data(from_site = 'eu_dev', to_site = 'eu_dev')

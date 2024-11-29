@@ -47,17 +47,21 @@ def get_ts():
 def data_preprocessing(end_ts = get_ts(), n_days = 1):
     # Load data
     start_ts = end_ts - n_days * 86400
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(1/5)start read cosmos(renderlog) \n'))
     cosmos_renderlog, mini_ts = renderlog(start_ts, end_ts)
     mini_ts = mini_ts-86400
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(2/5)start read cosmos(others) \n'))
     cosmos_chatfaq = chatfaq(mini_ts, end_ts)
     cosmos_chatlog = chatlog(mini_ts, end_ts)
     cosmos_chatreview = chatreview(mini_ts, end_ts)
     
     # 以 renderlog 為主表 開始往後確認資料
     # chat_id 可以直接對的資料
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(3/5)start data merge \n'))
     df = pd.merge(cosmos_renderlog, cosmos_chatfaq, on='chat_id', how='left')
     df = pd.merge(df, cosmos_chatlog, on='chat_id', how='left')
 
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(4/5)start data process \n'))
     # chat_id 不能直接對的資料(如果針對整個session的評論 只有session_id)  chatreview
     ### step1 針對chat評論的 直接串接
     cosmos_chatreview_chatid_notna = cosmos_chatreview.copy()[cosmos_chatreview['chat_id'].notna()]
@@ -85,6 +89,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre'])#
 
 
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(5/5)start word cloud \n'))
     # 文字雲
     df = word_cloud_prcoess(df)
 

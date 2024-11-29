@@ -46,7 +46,7 @@ def data_process(renderlog_ls):
             chat_time = history_item.get("chatTime", 0)
             if chat_order == 1:
                 session_date = convert_to_utc_plus_8(chat_time)
-                if chat_time < mini_ts:
+                if (chat_time < mini_ts) & (chat_time > 1724688000):  # 2024/8/27 aia 上線時間
                     mini_ts = chat_time
 
             # 如果有選擇小幫手的話 同一個chat id 會有兩筆 這個流程保證chat id 不會重複
