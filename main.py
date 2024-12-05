@@ -68,15 +68,17 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     df = pd.merge(df, cosmos_chatreview_chatid_notna, on='chat_id', how='left')
     ### step2 針對session評論的 用session_id串接
     cosmos_chatreview_chatid_isna = cosmos_chatreview.copy()[cosmos_chatreview['feedback_message_session'].notna()]
-    cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna[['feedback_message_session', 'feedback_rating', 'chat_review_id']]
+    cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna[['feedback_message_session', 'feedback_rating', 'chat_review_id', 'feedback_message']]
     cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna.rename(columns={'feedback_message_session':'session_id_', 
                                                                                   'feedback_rating':'rating', 
-                                                                                  'chat_review_id':'id_'})
+                                                                                  'chat_review_id':'id_', 
+                                                                                  'feedback_message':'feedback_message_2'})
     df = pd.merge(df, cosmos_chatreview_chatid_isna, left_on='session_id', right_on = 'session_id_', how='left')
     ### step3 合併兩個結果
     df['feedback_message_session'] = np.where(df['session_id_'].notna(), df['session_id_'], df['feedback_message_session'])
     df['feedback_rating'] = np.where(df['rating'].notna(), df['rating'], df['feedback_rating'])
     df['chat_review_id'] = np.where(df['id_'].notna(), df['id_'], df['chat_review_id'])
+    df['feedback_message'] = np.where(df['feedback_message_2'].notna(), df['feedback_message_2'], df['feedback_message'])
     df = df.drop(columns = ['session_id_', 'rating', 'id_'])#
 
     # hint_clicks_intent   
@@ -124,10 +126,13 @@ def main():
     fwrite(logfile, '-------')
     n_days_ = 3
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
+    # txt_ = f'Start data preprocessing... check data timestamp = 1731565590'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
+
     try:
         df = data_preprocessing(
             end_ts = get_ts(),
+            # end_ts = 1731565610,
             n_days = n_days_
         )
         txt_ = f'Data preprocessing done. len(df) = {len(df)}'
