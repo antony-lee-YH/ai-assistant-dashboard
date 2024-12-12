@@ -32,11 +32,17 @@ def read_cosmosDB(start_ts, end_ts):
     #     raise Exception(f"chatfaq start_ts = {start_ts} and end_ts = {end_ts} data is empty")
     return renderlog_ls
 
-def data_process(renderlog_ls):
+def data_process(renderlog_ls, end_ts):
     mini_ts = 9999999999  # 紀錄這次更新資料的最小時間 提供其他的 container 找資料
     renderlog = []
     seen_chat_ids = set()
     for item in renderlog_ls:
+        # 確認session_date必須在2024/8/27 (1724688000)後 且 不能超過現在的時間
+        if item.get("history") == []: # 這個session建立了 沒有任何行為
+            continue
+        session_date = item.get("history")[0].get("chatTime", 0)
+        if (session_date <= 1724688000) | (session_date > end_ts):
+            continue
         chat_order = 1
         id_ = item.get("id", "")
         session_id = item.get("sessionId", "")
@@ -44,10 +50,8 @@ def data_process(renderlog_ls):
         system_code = item.get("systemCode", "")
         for history_item in item.get("history", []):
             chat_time = history_item.get("chatTime", 0)
-            if chat_order == 1:
-                session_date = convert_to_utc_plus_8(chat_time)
-                if (chat_time < mini_ts) & (chat_time > 1724688000):  # 2024/8/27 aia 上線時間
-                    mini_ts = chat_time
+            if (chat_time < mini_ts) & (chat_time > 1724688000):  # 2024/8/27 aia 上線時間
+                mini_ts = chat_time
 
             # 如果有選擇小幫手的話 同一個chat id 會有兩筆 這個流程保證chat id 不會重複
             chat_id = history_item.get("chatId", "")
@@ -57,7 +61,7 @@ def data_process(renderlog_ls):
             
             renderlog.append({
                 "session_id" : session_id,
-                "session_date" : session_date,
+                "session_date" : convert_to_utc_plus_8(session_date),
                 "chat_time" : convert_to_utc_plus_8(chat_time),
                 "site" : site,
                 "system_code" : system_code,
@@ -78,7 +82,7 @@ def data_process(renderlog_ls):
 
 def renderlog(start_ts, end_ts):
     ls = read_cosmosDB(start_ts, end_ts)
-    df, mini_ts = data_process(ls)
+    df, mini_ts = data_process(ls, end_ts)
     return df, mini_ts
 
 
