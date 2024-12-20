@@ -1,17 +1,18 @@
 from google.cloud import bigquery
 from google.oauth2 import service_account
 import traceback # for error handling
+import pandas as pd
 
 '''
 資料表用renderlog 為主表往後串接
 沒有不會變動的時間單位 只有這筆資料最後更新時間
-所以更新方式 是 每天跑前一天86400的資料
+所以更新方式 是 每天跑前{3}天86400的資料
 更新到 aia_cosmos_data_daily 內
 使用gcp的code 在py上操作
 把 aia_cosmos_data_daily 內出現的的session_id 
 在 aia_cosmos_data 刪掉
-在把 aia_cosmos_data_daily insert 進 aia_cosmos_data
-又 Jasmine 額外需求 eu_dev 也要一張
+在根據 site 分eu us 
+insret 進 aia_cosmos_data_daily insert, aia_cosmos_data
 
 - us site -----
 us_output_tableau.aia_cosmos_data
@@ -64,6 +65,24 @@ def gcp_key():
 #     print(f'bigquery.SchemaField("{column}", "{data_type_gcp}"), ')
    
 # # =============================================================================
+
+
+def from_gcp_site_def_tmp():
+    client = gcp_key()
+    sql = """
+    select distinct gcp_sites, lower(country_id) as country_id
+    from `customer-360-320303.us_source_sqldb.gcp_datacenter_allocation`
+    where country_id is not null
+    """
+    df = client.query(sql).to_dataframe()
+    df_extra = pd.DataFrame(
+        {
+            'gcp_sites':['EU', 'EU', 'US'], 
+            'country_id':['latin', 'global', '']})
+    df = pd.concat([df, df_extra], axis=0)
+    return(df)
+
+
 
 def truncate_data(gcp_site):
     sql = f"""
@@ -181,13 +200,32 @@ def update_gcp(df):
     # delete talbe where session_id in _daily table => 
     # insert into table
 
+    gpc_mapping = from_gcp_site_def_tmp()
+    bef_leng = len(df)
+    df = df.merge(gpc_mapping, how='left', left_on='site', right_on='country_id')
+    aft_leng = len(df)
+
+    if bef_leng != aft_leng:
+        raise Exception(f'site mapping error: before = {bef_leng}, after = {aft_leng}')
+    
+    if df['gcp_sites'].isnull().sum() > 0:
+        site_tmp = df[df['gcp_sites'].isnull()]['site'].unique()
+        raise Exception(f'site mapping error: cannot find site in gcp_sites, site = {str(site_tmp)}')
+    
+    df_us = df[df['gcp_sites']=='US']
+    df_us = df_us.drop(columns = ['gcp_sites', 'country_id'])
+    df_eu = df[df['gcp_sites']=='EU']
+    df_eu = df_eu.drop(columns = ['gcp_sites', 'country_id'])
+    
     ## us site  
-    truncate_data(gcp_site = 'us_dev')
-    insert_data(df = df, gcp_site = 'us_dev')
-    delete_data(from_site = 'us_dev', to_site = 'us_output_tableau')
-    insert_into_data(from_site = 'us_dev', to_site = 'us_output_tableau')
-    ## eu site  
-    truncate_data(gcp_site = 'eu_dev')
-    insert_data(df = df, gcp_site = 'eu_dev')
-    delete_data(from_site = 'eu_dev', to_site = 'eu_dev')
-    insert_into_data(from_site = 'eu_dev', to_site = 'eu_dev')
+    if df_us.shape[0] > 0:
+        truncate_data(gcp_site = 'us_dev')
+        insert_data(df = df_us, gcp_site = 'us_dev')
+        delete_data(from_site = 'us_dev', to_site = 'us_output_tableau')
+        insert_into_data(from_site = 'us_dev', to_site = 'us_output_tableau')
+    ## eu site
+    if df_eu.shape[0] > 0:
+        truncate_data(gcp_site = 'eu_dev')
+        insert_data(df = df_eu, gcp_site = 'eu_dev')
+        delete_data(from_site = 'eu_dev', to_site = 'eu_dev')
+        insert_into_data(from_site = 'eu_dev', to_site = 'eu_dev')
