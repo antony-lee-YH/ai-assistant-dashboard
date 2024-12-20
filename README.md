@@ -7,6 +7,7 @@
 此環境主要用於 Cosmos 資料清整，並包含以下工作項目：
 - **AIA Dashboard** 資料清整
 - **Genio Dashboard** 資料清整
+- **Email Copilot** 監控系列
 
 ---
 
