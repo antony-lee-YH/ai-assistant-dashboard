@@ -5,3 +5,4 @@ aia_log.txt
 /mail/__pycache__/*
 aia_dashboard_log.log
 /_Log/*
+/aia_weekly/*
