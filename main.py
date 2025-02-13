@@ -156,13 +156,13 @@ if __name__ == '__main__':
     main()   # 新版本 更新: aia_cosmos_data
 
     # write process log
-    logfile1 = 'D:/Scheduled_Task/Email Copilot/count_job/daily_log.txt'
+    logfile1 = 'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/daily_log.txt'
     with open(logfile1, 'a', encoding='utf-8') as fp:
         msg = f'{timestamp()} aia dashboard main.py done!\n'
         fp.write(msg)
     
     import pandas as pd
-    df = pd.read_excel(f'D:/Scheduled_Task/Email Copilot/count_job/today.xlsx')
+    df = pd.read_excel(f'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx')
     df_ls = {
         'job_name': 'aia dashboard main.py',
         'status': 'done',
@@ -170,5 +170,5 @@ if __name__ == '__main__':
     }
     df_new = pd.DataFrame(df_ls, index=[0])
     df = pd.concat([df, df_new], ignore_index=True)
-    df.to_excel('D:/Scheduled_Task/Email Copilot/count_job/today.xlsx', index=False)
+    df.to_excel('D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx', index=False)
 
