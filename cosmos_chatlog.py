@@ -61,8 +61,15 @@ def data_process_response_time(ls1):
             seen_chat_ids.add(chat_id)
             continue
 
-        start_time = chat.get("requestTime", None)
-        end_time = (chat.get("chatRender", {}).get("result", {}) or {}).get("renderTime", None)
+        try:
+            start_time = chat.get("requestTime", None)
+        except:
+            start_time = None
+        
+        try:
+            end_time = (chat.get("chatRender", {}).get("result", {}) or {}).get("renderTime", None)
+        except:
+            end_time
         
         # 相減<=0 or log找不到欄位
         if start_time is None or end_time is None or end_time - start_time <= 0:
@@ -120,7 +127,7 @@ def chatlog(start_ts, end_ts):
 
 
 if __name__ == '__main__':
-    start_ts= 1727366400 #2024/09/27
-    end_ts = 1727366400+86400
+    start_ts= 1739332800-86400*3 #2025/02/12 12:00:00
+    end_ts = 1739332800+86400
     df = chatlog(start_ts, end_ts)
     print(df.head())
