@@ -50,10 +50,13 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(1/5)start read cosmos(renderlog) \n'))
     cosmos_renderlog, mini_ts = renderlog(start_ts, end_ts)
     mini_ts = mini_ts-86400
-    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(2/5)start read cosmos(others) \n'))
+    fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), f'(2/5)start read cosmos(others) and mini_ts = {mini_ts} \n'))
     cosmos_chatfaq = chatfaq(mini_ts, end_ts)
+    fwrite(logfile, '>>>>>>>>>>>> [%s] %s' %(timestamp(), f'(2/5 - 1/3) chatfaq done! \n'))
     cosmos_chatlog = chatlog(mini_ts, end_ts)
+    fwrite(logfile, '>>>>>>>>>>>> [%s] %s' %(timestamp(), f'(2/5 - 2/3) chatlog done! \n'))
     cosmos_chatreview = chatreview(mini_ts, end_ts)
+    fwrite(logfile, '>>>>>>>>>>>> [%s] %s' %(timestamp(), f'(2/5 - 3/3) chatreview done! \n'))
     
     # 以 renderlog 為主表 開始往後確認資料
     # chat_id 可以直接對的資料

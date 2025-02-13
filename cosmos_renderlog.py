@@ -49,7 +49,9 @@ def data_process(renderlog_ls, end_ts):
         site = item.get("websiteCode", "")
         system_code = item.get("systemCode", "")
         for history_item in item.get("history", []):
-            chat_time = history_item.get("chatTime", 0)
+            chat_time = history_item.get("chatTime", 9999999999)
+            if chat_time < end_ts - 31*86400:  # 超過31天的資料 也不更新了
+                break
             if (chat_time < mini_ts) & (chat_time > 1724688000):  # 2024/8/27 aia 上線時間
                 mini_ts = chat_time
 
@@ -87,7 +89,7 @@ def renderlog(start_ts, end_ts):
 
 
 if __name__ == "__main__":
-    start_ts= 1732464000 # 2024/11/25
-    end_ts = 1732636800 # 2024/11/27
+    start_ts= 1739289600 # 2025/2/12
+    end_ts = 1739289600+86400
     df = renderlog(start_ts, end_ts)
     print(df.head())
