@@ -92,7 +92,10 @@ def data_process_live_support(ls1):
     chatLog_chatRender_result_render_type = []
     for chat in ls1:
         chat_id = chat.get("chatId", None)
-        chatLog_chatRender_result_render = (chat.get("chatRender", {}).get("result", {})or {}).get("render", [])
+        try:
+            chatLog_chatRender_result_render = (chat.get("chatRender", {}).get("result", {})or {}).get("render", [])
+        except:
+            continue
         for ls2 in chatLog_chatRender_result_render:
             chatLog_chatRender_result_render_type.append({
                 "chat_id": chat_id,
