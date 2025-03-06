@@ -87,11 +87,14 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     # hint_clicks_intent   
     # renderLog.history.conversationType = 2(hint_clicks_intent_pre = true) 
     # 條件下 前一句的 chatfaq.extract.intent_type2(intent_type2)
+    # 如果 hint_clicks_intent = only-chat -> chit-chat 20250306
     df_ = df.copy()[['session_id', 'chat_order', 'intent_type2']].rename(columns={'intent_type2': 'intent_type2_pre'})
     df_['chat_order'] = df_['chat_order'] + 1
     df = pd.merge(df, df_, on=['session_id', 'chat_order'], how='left')  
-    df['hint_clicks_intent'] = df.apply(lambda row: row['intent_type2_pre'] if row['hint_clicks_intent_pre'] == True else None, axis=1) #
-    df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre'])#
+    df['hint_clicks_intent_'] = df.apply(lambda row: row['intent_type2_pre'] if row['hint_clicks_intent_pre'] == True else None, axis=1) 
+    df['hint_clicks_intent'] = np.where(df['hint_clicks_intent_'] == 'only-chat', 'chit-chat', df['hint_clicks_intent_'])
+    #
+    df = df.drop(columns = ['intent_type2_pre', 'hint_clicks_intent_pre', 'hint_clicks_intent_'])
 
 
     fwrite(logfile, '>>>>>>>> [%s] %s' %(timestamp(), '(5/5)start word cloud \n'))

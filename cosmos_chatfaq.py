@@ -44,6 +44,8 @@ def data_process(chatfaq_ls):
     
     chatfaq = []
     for chat in chatfaq_ls:
+        intent_type2_ = chat.get("extract", {}).get("type2", "")
+        intent_type2 = 'chit-chat' if intent_type2_ == 'only-chat' else intent_type2_
         chatfaq.append({
             "cus_id": chat.get("cus_id", None),
             "user_input": chat.get("user_input", None),
@@ -55,7 +57,7 @@ def data_process(chatfaq_ls):
             "product_line_csc": chat.get("extract", {}).get("bot_scope_chat", None),
             "complaint_level": chat.get("user_info", {}).get("Complaint Level", ""),
             "intent_type1": chat.get("extract", {}).get("type1", ""),
-            "intent_type2": chat.get("extract", {}).get("type2", ""),
+            "intent_type2": intent_type2,
             "intent_source": chat.get("extract", {}).get("intent_source", None),
             "intent_similarity": chat.get("extract", {}).get("intent_similarity", None),
             "faq_similarity": chat.get("extract", {}).get("faq_similarity", None),
