@@ -8,7 +8,7 @@
 - **AIA Dashboard** 資料清整
 - **Genio Dashboard** 資料清整
 - **Email Copilot** 監控系列
-
+- **Redis Vector Update** Redis 定期更新gcp上的向量
 ---
 
 ## 安裝
