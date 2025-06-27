@@ -70,16 +70,10 @@ def gcp_key():
 def from_gcp_site_def_tmp():
     client = gcp_key()
     sql = """
-    select distinct gcp_sites, lower(country_id) as country_id
-    from `customer-360-320303.us_source_sqldb.gcp_datacenter_allocation`
-    where country_id is not null
+    select distinct upper(gcp_site) as gcp_sites, lower(site) as country_id
+    from `customer-360-320303.us_dev.aia_chatbot_countrylist`
     """
     df = client.query(sql).to_dataframe()
-    df_extra = pd.DataFrame(
-        {
-            'gcp_sites':['EU', 'EU', 'US'], 
-            'country_id':['latin', 'global', '']})
-    df = pd.concat([df, df_extra], axis=0)
     return(df)
 
 
@@ -201,12 +195,7 @@ def update_gcp(df):
     # insert into table
 
     gpc_mapping = from_gcp_site_def_tmp()
-    bef_leng = len(df)
-    df = df.merge(gpc_mapping, how='left', left_on='site', right_on='country_id')
-    aft_leng = len(df)
-
-    if bef_leng != aft_leng:
-        raise Exception(f'site mapping error: before = {bef_leng}, after = {aft_leng}')
+    df = df.merge(gpc_mapping, how='inner', left_on='site', right_on='country_id')
     
     if df['gcp_sites'].isnull().sum() > 0:
         site_tmp = df[df['gcp_sites'].isnull()]['site'].unique()
