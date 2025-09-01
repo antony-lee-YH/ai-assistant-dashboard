@@ -21,7 +21,7 @@ def read_cosmosDB(start_ts, end_ts):
 
 
     # 這是dicky給的code 判斷產品小幫手有沒有出現
-    query = '''SELECT c.chatId FROM chatLog c WHERE c.chatRenderRequest.chatTime >= %s AND c.chatRenderRequest.chatTime < %s AND c.chatRender.result.returnChatType2 IN ('promotional-activity-consultation', 'specification-consultation', 'product-comparison', 'pre-order-product-service', 'check-product-inventory-status', 'inquire-product-prices', 'user-experience-consultation') AND ARRAY_CONTAINS(c.externalApiLogs, { 'apiName': 'VectorSearch / productNameSearch' }, true) AND c.chatRender.status = 200 AND ARRAY_CONTAINS(c.chatRender.result.render, { 'type': 'selectProduct' }, true) ''' %(start_ts, end_ts)
+    query = '''SELECT c.chatId FROM chatLog c WHERE c.chatRenderRequest.chatTime >= %s AND c.chatRenderRequest.chatTime < %s AND c.chatRender.result.returnChatType2 IN ('promotional-activity-consultation', 'specification-consultation', 'product-comparison', 'pre-order-product-service', 'check-product-inventory-status', 'inquire-product-prices', 'user-experience-consultation') AND (ARRAY_CONTAINS(c.externalApiLogs, { 'apiName': 'VectorSearch / productNameSearch' }, true) OR ARRAY_CONTAINS(c.externalApiLogs, { 'apiName': 'WisdomCore / RetrieveProduct' }, true)) AND c.chatRender.status = 200 AND ARRAY_CONTAINS(c.chatRender.result.render, { 'type': 'selectProduct' }, true)''' %(start_ts, end_ts)
     results = container.query_items(query, enable_cross_partition_query=True)
     items2 = [item for item in results]
     
