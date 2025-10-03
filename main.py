@@ -43,7 +43,8 @@ def get_ts():
     timestamp_10_digits_utc8 = int(midnight_today_utc8.timestamp())
     return timestamp_10_digits_utc8
 
-
+# df['chat_id'].duplicated().any()
+# df[['session_id', 'chat_order']].duplicated().any()
 def data_preprocessing(end_ts = get_ts(), n_days = 1):
     # Load data
     start_ts = end_ts - n_days * 86400
@@ -75,7 +76,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
     cosmos_chatreview_chatid_isna = cosmos_chatreview_chatid_isna.rename(columns={'feedback_message_session':'session_id_', 
                                                                                   'feedback_rating':'rating', 
                                                                                   'chat_review_id':'id_', 
-                                                                                  'feedback_message':'feedback_message_2'})
+                                                                                  'feedback_message':'feedback_message_2'}).drop_duplicates(subset=['session_id_'])
     df = pd.merge(df, cosmos_chatreview_chatid_isna, left_on='session_id', right_on = 'session_id_', how='left')
     ### step3 合併兩個結果
     df['feedback_message_session'] = np.where(df['session_id_'].notna(), df['session_id_'], df['feedback_message_session'])

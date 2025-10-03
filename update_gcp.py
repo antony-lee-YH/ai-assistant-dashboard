@@ -153,6 +153,12 @@ def insert_data(df, gcp_site):
     finally:
         client.close()
 
+# gcpt table schema
+# create or replace table `customer-360-320303.us_output_tableau.aia_cosmos_data`
+# partition by date(session_date)
+# cluster by site
+# as
+
     
 def delete_data(from_site, to_site):
     sql = f"""

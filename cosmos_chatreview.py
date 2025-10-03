@@ -72,7 +72,8 @@ def chatreview(start_ts, end_ts):
 
 
 if __name__ == '__main__':
-    start_ts= 1727107200 # 2024/9/24
-    end_ts = 1727193600 # 2024/9/25
+    start_ts= 1758459984 # 2025/9/24
+    end_ts = 1759420800 # 2025/9/25
     df = chatreview(start_ts, end_ts)
+    # 95fc0405-63eb-43d4-a3c7-3fd073691cf1
     print(df.head())
