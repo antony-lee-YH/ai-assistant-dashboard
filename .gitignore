@@ -6,3 +6,4 @@ aia_log.txt
 aia_dashboard_log.log
 /_Log/*
 /aia_weekly/*
+.venv/
