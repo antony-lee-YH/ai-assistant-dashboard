@@ -37,10 +37,15 @@ def data_process(renderlog_ls, end_ts):
     renderlog = []
     seen_chat_ids = set()
     for item in renderlog_ls:
+        # 取得 history，處理可能是字典的情況
+        history = item.get("history", [])
+        if isinstance(history, dict):
+            history = []
+        
         # 確認session_date必須在2024/8/27 (1724688000)後 且 不能超過現在的時間
-        if item.get("history") == []: # 這個session建立了 沒有任何行為
+        if not history:  # 這個session建立了 沒有任何行為
             continue
-        session_date = item.get("history")[0].get("chatTime", 0)
+        session_date = history[0].get("chatTime", 0)
         if (session_date <= 1724688000) | (session_date > end_ts):
             continue
         chat_order = 1
@@ -48,7 +53,7 @@ def data_process(renderlog_ls, end_ts):
         session_id = item.get("sessionId", "")
         site = item.get("websiteCode", "")
         system_code = item.get("systemCode", "")
-        for history_item in item.get("history", []):
+        for history_item in history:
             chat_time = history_item.get("chatTime", 9999999999)
             if chat_time < end_ts - 31*86400:  # 超過31天的資料 也不更新了
                 break

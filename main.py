@@ -131,7 +131,7 @@ def data_preprocessing(end_ts = get_ts(), n_days = 1):
 
 def main():
     fwrite(logfile, '-------')
-    n_days_ = 3
+    n_days_ = 3 # 改時間改這裡，預設讀前3天
     txt_ = f'Start data preprocessing... n_days = {n_days_}'
     # txt_ = f'Start data preprocessing... check data timestamp = 1731565590'
     fwrite(logfile, '>>>> [%s] %s' %(timestamp(), txt_+'\n'))
