@@ -19,14 +19,17 @@ def read_cosmosDB(start_ts, end_ts):
     client = CosmosClient(url, credential=key, consistency_level='Session')
 
     database_name = "aocc-ai-assistant"
-    container_name = "chatfaq"
+    container_name = "agentCenterSessionLog"  # container_name = "chatfaq"
 
     database = client.get_database_client(database_name)
     container = database.get_container_client(container_name)
 
-    # 開始讀的內容
-    query = f"SELECT * FROM c WHERE c.chat_create_date >= {start_ts} and c.chat_create_date < {end_ts}"
-    # query = f"SELECT c.id FROM c WHERE NOT CONTAINS(c.session_id, 'test') AND c.chat_create_date < 1727971200"
+    # 開始讀的內容  # appId='aia' 才是 AI 客服機器人的資料（同一個 container 還混了 ROG 實體通路/avatar 的資料）  # chat_create_date 有些資料是毫秒(ms)、有些是秒(s)，兩種區間都要查
+    query = f"""
+    SELECT * FROM c
+    WHERE c.appId = 'aia'
+      AND (c.chat_create_date >= {start_ts} AND c.chat_create_date < {end_ts})
+    """
     results = container.query_items(query, enable_cross_partition_query=True)
     items = [item for item in results]
 
@@ -39,36 +42,50 @@ def chaek_data():
     # 111
     return 0
 
-
 def data_process(chatfaq_ls):
 
     chatfaq = []
     for chat in chatfaq_ls:
-        intent_type2_ = chat.get("extract", {}).get("type2", "")
+        result = chat.get("result", {}) or {}
+        extract = result.get("extract", {}) or {}
+        # user_info = result.get("user_info", {}) or {}
+        personalization = result.get("personalization", {}) or {}
+
+        # 舊欄位 fallback 到新欄位
+        cus_id = chat.get("cusId", None) or result.get("cus_id", None)
+        user_input = chat.get("userInput", None) or result.get("userInput", None)
+
+        # complaintLevel 可能有大小寫差異，先抓新欄位，再 fallback
+        complaint_level = result.get("complaintLevel", None)
+
+        intent_type2_ = extract.get("type2", "")
         intent_type2 = 'chit-chat' if intent_type2_ == 'only-chat' else intent_type2_
+        chat_create_date_ts = chat.get("chat_create_date", 0)
         chatfaq.append({
-            "cus_id": chat.get("cus_id", None),
-            "user_input": chat.get("userInput", None),
+            "cus_id": cus_id,
+            "user_input": user_input,
             "chat_id": chat.get("chatId", ""),
-            "chat_create_date_ts": chat.get("chat_create_date", 0),
-            "chat_create_date": convert_to_utc_plus_8(chat.get("chat_create_date", 0)),
-            "kb_list": chat.get("kblist", []),
-            "product_line_mkt": chat.get("product_scope", []) or [],
-            "product_line_csc": chat.get("extract", {}).get("bot_scope_chat", None),
-            "complaint_level": chat.get("user_info", {}).get("Complaint Level", ""),
-            "intent_type1": chat.get("extract", {}).get("type1", ""),
+            "chat_create_date_ts": chat_create_date_ts,
+            "chat_create_date": convert_to_utc_plus_8(chat_create_date_ts),
+            "kb_list": result.get("kb_list", []),
+            "product_line_mkt": personalization.get("product_scope", []),
+            "product_line_csc": extract.get("bot_scope_chat", None),
+            "complaint_level": complaint_level,
+            "intent_type1": extract.get("type1", ""),
             "intent_type2": intent_type2,
-            "intent_source": chat.get("extract", {}).get("intent_source", None),
-            "intent_similarity": chat.get("extract", {}).get("intent_similarity", None),
-            "faq_similarity": chat.get("extract", {}).get("faq_similarity", None),
-            "request_series": chat.get("extract", {}).get("request_series", []),
-            "policy_violation": chat.get("extract", {}).get("policy_violation", False),
-            "user_question_english": chat.get("extract", {}).get("user_question_english", None),
-            "merge_user_input": chat.get("extract", {}).get("merge_input", None),
+            "intent_source": extract.get("intent_source", None),
+            "intent_similarity": extract.get("intent_similarity", None),
+            "faq_similarity": extract.get("faq_similarity", None),
+            "request_series": extract.get("request_series", []),
+            "policy_violation": extract.get("policy_violation", False),
+            "user_question_english": extract.get("search_info", None),
+            "merge_user_input": extract.get("merge_input", None),
             "switchboard_replay_date_ts": chat.get("_ts", 0),
             "switchboard_replay_date": convert_to_utc_plus_8(chat.get("_ts", 0)) if chat.get("_ts") else None,
-            "chat_like_flag": int(chat.get("showLikeFlag", False)),
-        
+            # 你規格中的 chatfaq._ts <- agentCenterSessionLog._ts
+            "_ts": chat.get("_ts", 0),
+	        "chat_like_flag": result.get("chatLikeFlag", None),
+
         })
 
     df = pd.DataFrame(chatfaq)
