@@ -7,3 +7,10 @@ aia_dashboard_log.log
 /_Log/*
 /aia_weekly/*
 .venv/
+
+# test-scrip-data-generation skills
+.github/
+test_gen/
+
+# code-review-report skills
+code_review_report*
