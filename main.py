@@ -15,7 +15,8 @@ from time import strftime, localtime
 timestamp = lambda : strftime("%Y-%m-%d %H:%M:%S", localtime())
 
 # mail
-mail_path = 'D:/Scheduled_Task/AI Assistant Dashboard/mail/' # mail
+# mail_path = 'D:/Scheduled_Task/AI Assistant Dashboard/mail/' # mail
+mail_path = 'D:/AI Assistant Dashboard/mail/' # mail
 import importlib.util
 spec = importlib.util.spec_from_file_location("sendMail", mail_path+"Mail.py")
 Mail = importlib.util.module_from_spec(spec)
@@ -26,7 +27,8 @@ with open(mail_path+'mail_list.txt', 'r') as f:
 mail_list = [m.strip() for m in ml if not m.startswith('#')]
 
 # log
-logfile = 'D:/Scheduled_Task/AI Assistant Dashboard/aia_log.txt'
+# logfile = 'D:/Scheduled_Task/AI Assistant Dashboard/aia_log.txt'
+logfile = 'D:/AI Assistant Dashboard/aia_log.txt'
 def fwrite(filename, msg):
     print(msg)
     with open(filename, 'a', encoding='utf-8') as fp:
@@ -162,20 +164,20 @@ def main():
 if __name__ == '__main__':
     main()   # 新版本 更新: aia_cosmos_data
 
-    # write process log
-    logfile1 = 'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/daily_log.txt'
-    with open(logfile1, 'a', encoding='utf-8') as fp:
-        msg = f'{timestamp()} aia dashboard main.py done!\n'
-        fp.write(msg)
+    # # write process log
+    # logfile1 = 'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/daily_log.txt'
+    # with open(logfile1, 'a', encoding='utf-8') as fp:
+    #     msg = f'{timestamp()} aia dashboard main.py done!\n'
+    #     fp.write(msg)
     
-    import pandas as pd
-    df = pd.read_excel(f'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx')
-    df_ls = {
-        'job_name': 'aia dashboard main.py',
-        'status': 'done',
-        'time': timestamp()
-    }
-    df_new = pd.DataFrame(df_ls, index=[0])
-    df = pd.concat([df, df_new], ignore_index=True)
-    df.to_excel('D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx', index=False)
+    # import pandas as pd
+    # df = pd.read_excel(f'D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx')
+    # df_ls = {
+    #     'job_name': 'aia dashboard main.py',
+    #     'status': 'done',
+    #     'time': timestamp()
+    # }
+    # df_new = pd.DataFrame(df_ls, index=[0])
+    # df = pd.concat([df, df_new], ignore_index=True)
+    # df.to_excel('D:/Scheduled_Task/Email Copilot/api_monitor/count_job/today.xlsx', index=False)
 
