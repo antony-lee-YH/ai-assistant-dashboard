@@ -40,6 +40,7 @@ def read_cosmosDB(start_ts, end_ts):
 
 
 def _response_time_from_items(ls):
+    """Preserve response-time columns even when no documents are returned."""
     # 回應時間   chatRender.result.renderTime - requestTime (jira DV2IN1-27135)
     # null 情況
     # (1). 相減<=0
@@ -92,7 +93,7 @@ def _response_time_from_items(ls):
         })
         seen_chat_ids.add(chat_id)
 
-    df_time = pd.DataFrame(chatlog)
+    df_time = pd.DataFrame(chatlog, columns=["chat_id", "first_response_time"])
     return df_time
 
 
@@ -106,12 +107,13 @@ def data_process_response_time(ls1, ls_cog=None):
     return df_time
 
 def data_process_live_support(ls1):
+    """Return live-support rows with merge columns, including for empty renders."""
     # 有沒有出現轉真人的icon
     chatLog_chatRender_result_render_type = []
     for chat in ls1:
         chat_id = chat.get("chatId", None)
         try:
-            chatLog_chatRender_result_render = (chat.get("chatRender", {}).get("result", {})or {}).get("render", [])
+            chatLog_chatRender_result_render = (chat.get("chatRender", {}).get("result", {})or {}).get("render", []) or []
         except:
             continue
         for ls2 in chatLog_chatRender_result_render:
@@ -120,7 +122,10 @@ def data_process_live_support(ls1):
                 "chatRender_result_render_type": ls2.get("type", None),
             })
     
-    type_df = pd.DataFrame(chatLog_chatRender_result_render_type)
+    type_df = pd.DataFrame(
+        chatLog_chatRender_result_render_type,
+        columns=["chat_id", "chatRender_result_render_type"],
+    )
     show_live_support_window_df = type_df[type_df["chatRender_result_render_type"] == "liveSupport"].copy().drop_duplicates().reset_index(drop=True)
     return show_live_support_window_df
 
